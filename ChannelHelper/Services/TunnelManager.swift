@@ -159,7 +159,7 @@ public final class TunnelManager {
     }
 
     public func openInBrowser(tunnelID: UUID, rule: PortForwardRule) {
-        guard let url = URL(string: rule.browserURLString) else { return }
+        guard rule.direction == .local, let url = URL(string: rule.browserURLString) else { return }
         if state(for: tunnelID).isConnected {
             NSWorkspace.shared.open(url)
             return
@@ -404,10 +404,16 @@ public final class TunnelManager {
                 guard let self, self.handles[id] === handle else { return }
                 guard handle.isRunning else { return }
 
-                let allBound = config.forwards.allSatisfy {
+                let localForwards = config.forwards.filter { $0.direction == .local }
+                let allBound = localForwards.allSatisfy {
                     PortChecker.isPortBound(bindAddress: $0.localBindAddress, port: $0.localPort)
                 }
                 if allBound {
+                    if config.forwards.contains(where: { $0.direction == .remote }) {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        if Task.isCancelled { return }
+                        guard let self, self.handles[id] === handle, handle.isRunning else { return }
+                    }
                     self.markConnected(config: config, handle: handle)
                     return
                 }

@@ -4,10 +4,12 @@ import SwiftUI
 struct MenuBarContentView: View {
     @Bindable var manager: TunnelManager
     @Bindable var syncManager: SyncManager
+    let piBridgeManager: PiBridgeManager
 
     private enum MainTab: Hashable {
         case tunnels
         case sync
+        case piBridge
     }
 
     private enum Screen {
@@ -133,6 +135,8 @@ struct MenuBarContentView: View {
                         screen = .syncEditor(task)
                     }
                 )
+            case .piBridge:
+                PiBridgeView(manager: piBridgeManager)
             }
 
             Divider()
@@ -149,6 +153,8 @@ struct MenuBarContentView: View {
                 .tag(MainTab.tunnels)
             Text(syncManager.activeCount > 0 ? "文件同步 (\(syncManager.activeCount))" : "文件同步")
                 .tag(MainTab.sync)
+            Text(piBridgeManager.state.isActive ? "Pi 桥接 (运行中)" : "Pi 桥接")
+                .tag(MainTab.piBridge)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -285,12 +291,21 @@ struct MenuBarContentView: View {
                     .padding(.vertical, 2)
                     .background(syncBadgeColor.opacity(0.18), in: Capsule())
                     .foregroundStyle(syncBadgeColor)
+            } else if selectedTab == .piBridge && piBridgeManager.state.isActive {
+                let bridgeColor: Color = piBridgeManager.state.isTunnelRunning ? .green : .orange
+                Text(piBridgeManager.state.isTunnelRunning ? "桥接运行中" : "桥接处理中")
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(bridgeColor.opacity(0.18), in: Capsule())
+                    .foregroundStyle(bridgeColor)
             }
 
             Spacer()
 
             Button {
                 manager.reloadSSHConfig()
+                piBridgeManager.reloadSSHConfig()
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
@@ -309,21 +324,32 @@ struct MenuBarContentView: View {
                 }
                 .controlSize(.small)
                 .tint(.red)
+            } else if selectedTab == .piBridge && piBridgeManager.state.isActive {
+                Button("停止") {
+                    Task { await piBridgeManager.stopTunnel() }
+                }
+                .controlSize(.small)
+                .tint(.red)
+                .disabled(piBridgeManager.state.isBusy)
             }
 
-            Button {
-                confirmingDeleteTunnelID = nil
-                switch selectedTab {
-                case .tunnels:
-                    screen = .tunnelEditor(nil)
-                case .sync:
-                    screen = .syncEditor(nil)
+            if selectedTab != .piBridge {
+                Button {
+                    confirmingDeleteTunnelID = nil
+                    switch selectedTab {
+                    case .tunnels:
+                        screen = .tunnelEditor(nil)
+                    case .sync:
+                        screen = .syncEditor(nil)
+                    case .piBridge:
+                        break
+                    }
+                } label: {
+                    Label("新建", systemImage: "plus")
                 }
-            } label: {
-                Label("新建", systemImage: "plus")
+                .controlSize(.small)
+                .buttonStyle(.borderedProminent)
             }
-            .controlSize(.small)
-            .buttonStyle(.borderedProminent)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -593,7 +619,8 @@ private struct TunnelRowView: View {
 
     @ViewBuilder
     private var browserButton: some View {
-        if tunnel.forwards.count == 1, let rule = tunnel.primaryForward {
+        let localRules = tunnel.forwards.filter { $0.direction == .local }
+        if localRules.count == 1, let rule = localRules.first {
             Button {
                 onOpenBrowser(rule)
             } label: {
@@ -604,9 +631,9 @@ private struct TunnelRowView: View {
             .help(state.isConnected
                 ? "在浏览器中打开 \(rule.browserURLString)"
                 : "连接并在浏览器中打开 \(rule.browserURLString)")
-        } else if tunnel.forwards.count > 1 {
+        } else if localRules.count > 1 {
             Menu {
-                ForEach(tunnel.forwards) { rule in
+                ForEach(localRules) { rule in
                     Button(rule.browserURLString) {
                         onOpenBrowser(rule)
                     }

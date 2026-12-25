@@ -1,0 +1,51 @@
+#!/usr/bin/python3 -I
+"""Ask the paired desktop to show a previously shared image, never a remote path."""
+
+import hashlib
+import hmac
+import os
+import re
+import socket
+import stat
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pi_bridge
+
+UID = os.getuid()
+ROOT = Path(f'/tmp/pi-clipboard-{UID}')
+LIMIT = 32 * 1024 * 1024
+
+
+def open_preview(path):
+    if path.parent != ROOT or not re.fullmatch(r'tmp[a-zA-Z0-9_-]+\.png', path.name):
+        return False
+    folder = ROOT.lstat()
+    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != UID or stat.S_IMODE(folder.st_mode) != 0o700:
+        return False
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != UID or info.st_nlink != 1:
+            return False
+        if stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= LIMIT:
+            return False
+        image = stream.read(LIMIT + 1)
+        if len(image) != info.st_size:
+            return False
+    address, key = pi_bridge.endpoint()
+    with socket.create_connection(address, timeout=4) as sock, sock.makefile('rb') as stream:
+        nonce = stream.read(32)
+        if len(nonce) != 32:
+            return False
+        challenge = b'pi-preview-v1:' + nonce + hashlib.sha256(image).digest()
+        sock.sendall(hmac.digest(key, challenge, hashlib.sha256))
+        return stream.read(1) == b'O'
+
+
+try:
+    if len(sys.argv) != 2 or not open_preview(Path(sys.argv[1])):
+        sys.exit(1)
+except (OSError, ValueError):
+    sys.exit(1)
+print('OPENED')

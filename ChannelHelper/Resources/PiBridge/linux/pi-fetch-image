@@ -1,0 +1,63 @@
+#!/usr/bin/python3 -I
+"""Fetch one user-approved screenshot through a loopback SSH reverse forward."""
+
+import hashlib
+import hmac
+import os
+import socket
+import stat
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pi_bridge
+
+LIMIT = 32 * 1024 * 1024
+ROOT = Path(f'/tmp/pi-clipboard-{os.getuid()}')
+
+
+def receive(address, key):
+    with socket.create_connection(address, timeout=4) as sock, sock.makefile('rb') as stream:
+        nonce = stream.read(32)
+        if len(nonce) != 32:
+            sys.exit(3)
+        sock.sendall(hmac.digest(key, b'pi-clipboard-v1:' + nonce, hashlib.sha256))
+        sock.settimeout(55)
+        status = stream.read(1)
+        if status == b'N':
+            return None
+        if status != b'P':
+            sys.exit({b'D': 4, b'E': 5}.get(status, 3))
+        data = stream.read(LIMIT + 1)
+        if len(data) > LIMIT or not data.startswith(b'\x89PNG\r\n\x1a\n') or not data.endswith(b'IEND\xaeB`\x82'):
+            sys.exit(5)
+        return data
+
+
+try:
+    endpoint = pi_bridge.endpoint()
+    image = receive(*endpoint)
+    # Screenshot tools may still be publishing the bitmap. Retry only an empty
+    # clipboard, once, without switching clients or repeating a denied request.
+    if image is None:
+        time.sleep(0.35)
+        image = receive(*endpoint)
+        if image is None:
+            sys.exit(2)
+except OSError:
+    sys.exit(3)
+except ValueError:
+    sys.exit(5)
+
+try:
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    info = ROOT.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        sys.exit(5)
+    with tempfile.NamedTemporaryFile(dir=ROOT, suffix='.png', delete=False) as file:
+        file.write(image)
+    print(file.name)
+except OSError:
+    sys.exit(5)

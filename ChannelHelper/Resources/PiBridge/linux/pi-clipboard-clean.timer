@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for expired Pi screenshots hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

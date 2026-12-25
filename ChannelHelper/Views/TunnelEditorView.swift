@@ -15,6 +15,7 @@ struct TunnelEditorView: View {
 
     private struct ForwardDraft: Identifiable {
         var id: UUID
+        var direction: ForwardDirection
         var localBindAddress: String
         var localPort: String
         var remoteHost: String
@@ -25,6 +26,7 @@ struct TunnelEditorView: View {
 
         init(
             id: UUID = UUID(),
+            direction: ForwardDirection = .local,
             localBindAddress: String = "127.0.0.1",
             localPort: String = "",
             remoteHost: String = "127.0.0.1",
@@ -34,6 +36,7 @@ struct TunnelEditorView: View {
             didEditScheme: Bool = false
         ) {
             self.id = id
+            self.direction = direction
             self.localBindAddress = localBindAddress
             self.localPort = localPort
             self.remoteHost = remoteHost
@@ -88,6 +91,7 @@ struct TunnelEditorView: View {
                 initialValue: existing.forwards.map { rule in
                     ForwardDraft(
                         id: rule.id,
+                        direction: rule.direction,
                         localBindAddress: rule.localBindAddress,
                         localPort: String(rule.localPort),
                         remoteHost: rule.remoteHost,
@@ -166,12 +170,15 @@ struct TunnelEditorView: View {
 
     private var existingRunningBindings: [RunningBinding] {
         guard existingIsRunning, let existing else { return [] }
-        return existing.forwards.map { RunningBinding(address: $0.localBindAddress, port: $0.localPort) }
+        return existing.forwards
+            .filter { $0.direction == .local }
+            .map { RunningBinding(address: $0.localBindAddress, port: $0.localPort) }
     }
 
     private var portCheckRequests: [PortCheckRequest] {
         forwardDrafts.compactMap { draft in
-            guard let port = Int(draft.localPort.trimmingCharacters(in: .whitespacesAndNewlines)),
+            guard draft.direction == .local,
+                  let port = Int(draft.localPort.trimmingCharacters(in: .whitespacesAndNewlines)),
                   (1...65535).contains(port) else {
                 return nil
             }
@@ -444,7 +451,7 @@ struct TunnelEditorView: View {
     private var portForwardSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("本地端口转发 (-L，支持多端口复用连接)")
+                Text("端口转发 (-L 本地 / -R 远程，复用同一连接)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -484,10 +491,31 @@ struct TunnelEditorView: View {
             return options
         }()
 
+        let isRemote = draft.wrappedValue.direction == .remote
+
         VStack(alignment: .leading, spacing: 6) {
+            Picker("转发方向", selection: Binding(
+                get: { draft.wrappedValue.direction },
+                set: { newValue in
+                    draft.wrappedValue.direction = newValue
+                    if newValue == .remote, !draft.wrappedValue.didEditLocalPort {
+                        draft.wrappedValue.localPort = "0"
+                    } else if newValue == .local, draft.wrappedValue.localPort.trimmingCharacters(in: .whitespacesAndNewlines) == "0" {
+                        draft.wrappedValue.localPort = ""
+                    }
+                }
+            )) {
+                ForEach(ForwardDirection.allCases, id: \.self) { direction in
+                    Text(direction.title).tag(direction)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .font(.caption2)
+
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("本地监听")
+                    Text(isRemote ? "远程监听" : "本地监听")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Picker("监听地址", selection: draft.localBindAddress) {
@@ -500,10 +528,10 @@ struct TunnelEditorView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("本地端口")
+                    Text(isRemote ? "远程端口" : "本地端口")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    TextField("8080", text: Binding(
+                    TextField(isRemote ? "0" : "8080", text: Binding(
                         get: { draft.wrappedValue.localPort },
                         set: { newValue in
                             draft.wrappedValue.localPort = newValue
@@ -520,7 +548,7 @@ struct TunnelEditorView: View {
                     .padding(.top, 14)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("远程主机")
+                    Text(isRemote ? "本机目标" : "远程主机")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     TextField("127.0.0.1", text: draft.remoteHost)
@@ -528,7 +556,7 @@ struct TunnelEditorView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("远程端口")
+                    Text(isRemote ? "目标端口" : "远程端口")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     TextField("80", text: Binding(
@@ -536,10 +564,10 @@ struct TunnelEditorView: View {
                         set: { newValue in
                             draft.wrappedValue.remotePort = newValue
                             let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !draft.wrappedValue.didEditLocalPort {
+                            if draft.wrappedValue.direction == .local, !draft.wrappedValue.didEditLocalPort {
                                 draft.wrappedValue.localPort = trimmed
                             }
-                            if !draft.wrappedValue.didEditScheme, let port = Int(trimmed) {
+                            if draft.wrappedValue.direction == .local, !draft.wrappedValue.didEditScheme, let port = Int(trimmed) {
                                 draft.wrappedValue.browserScheme = BrowserScheme.defaultScheme(forRemotePort: port)
                             }
                         }
@@ -562,27 +590,33 @@ struct TunnelEditorView: View {
             }
 
             HStack(spacing: 8) {
-                Text("浏览器协议")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Picker("协议", selection: Binding(
-                    get: { draft.wrappedValue.browserScheme },
-                    set: { newValue in
-                        draft.wrappedValue.browserScheme = newValue
-                        draft.wrappedValue.didEditScheme = true
+                if isRemote {
+                    Text("远程端口填 0 时由 SSH 自动分配；方向为 -R 时左侧监听在服务器，右侧目标是本机服务。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("浏览器协议")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Picker("协议", selection: Binding(
+                        get: { draft.wrappedValue.browserScheme },
+                        set: { newValue in
+                            draft.wrappedValue.browserScheme = newValue
+                            draft.wrappedValue.didEditScheme = true
+                        }
+                    )) {
+                        ForEach(BrowserScheme.allCases, id: \.self) { scheme in
+                            Text(scheme.rawValue).tag(scheme)
+                        }
                     }
-                )) {
-                    ForEach(BrowserScheme.allCases, id: \.self) { scheme in
-                        Text(scheme.rawValue).tag(scheme)
-                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 110)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 110)
 
                 Spacer()
 
-                if let portIssue {
+                if !isRemote, let portIssue {
                     Text(portIssue == .permissionDenied ? "需管理员权限 (<1024)" : "端口已占用")
                         .font(.caption2)
                         .foregroundStyle(.orange)
@@ -656,21 +690,25 @@ struct TunnelEditorView: View {
         var rules: [PortForwardRule] = []
 
         for (idx, draft) in forwardDrafts.enumerated() {
+            let portRange = draft.direction == .remote ? 0...65535 : 1...65535
             guard let parsedLocalPort = Int(draft.localPort.trimmingCharacters(in: .whitespacesAndNewlines)),
-                  (1...65535).contains(parsedLocalPort) else {
-                validationError = "第 \(idx + 1) 组本地端口无效 (1-65535)"
+                  portRange.contains(parsedLocalPort) else {
+                let label = draft.direction == .remote ? "远程监听端口" : "本地端口"
+                validationError = "第 \(idx + 1) 组\(label)无效 (\(portRange.lowerBound)-\(portRange.upperBound))"
                 return
             }
 
             let trimmedRemoteHost = draft.remoteHost.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedRemoteHost.isEmpty, !trimmedRemoteHost.contains(where: \.isWhitespace) else {
-                validationError = "第 \(idx + 1) 组远程主机不能为空或包含空白字符"
+                let label = draft.direction == .remote ? "本机目标地址" : "远程主机"
+                validationError = "第 \(idx + 1) 组\(label)不能为空或包含空白字符"
                 return
             }
 
             guard let parsedRemotePort = Int(draft.remotePort.trimmingCharacters(in: .whitespacesAndNewlines)),
                   (1...65535).contains(parsedRemotePort) else {
-                validationError = "第 \(idx + 1) 组远程端口无效 (1-65535)"
+                let label = draft.direction == .remote ? "目标端口" : "远程端口"
+                validationError = "第 \(idx + 1) 组\(label)无效 (1-65535)"
                 return
             }
 
@@ -680,11 +718,13 @@ struct TunnelEditorView: View {
                 localPort: parsedLocalPort,
                 remoteHost: trimmedRemoteHost,
                 remotePort: parsedRemotePort,
-                browserScheme: draft.browserScheme
+                browserScheme: draft.browserScheme,
+                direction: draft.direction
             )
 
             if rules.contains(where: { SSHProcessRunner.hasLocalPortConflict($0, candidate) }) {
-                validationError = "本地端口 \(draft.localBindAddress):\(parsedLocalPort) 与其他转发规则冲突"
+                let side = draft.direction == .remote ? "远程监听端口" : "本地端口"
+                validationError = "\(side) \(draft.localBindAddress):\(parsedLocalPort) 与其他转发规则冲突"
                 return
             }
 

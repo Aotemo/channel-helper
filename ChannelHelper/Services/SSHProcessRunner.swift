@@ -362,7 +362,9 @@ public enum SSHProcessRunner {
     }
 
     public static func hasLocalPortConflict(_ a: PortForwardRule, _ b: PortForwardRule) -> Bool {
-        PortChecker.bindingsConflict(
+        guard a.direction == b.direction else { return false }
+        if a.direction == .remote && (a.localPort == 0 || b.localPort == 0) { return false }
+        return PortChecker.bindingsConflict(
             addressA: a.localBindAddress,
             portA: a.localPort,
             addressB: b.localBindAddress,
@@ -376,8 +378,14 @@ public enum SSHProcessRunner {
         }
 
         for (index, rule) in config.forwards.enumerated() {
-            guard (1...65535).contains(rule.localPort) else {
-                throw SSHLaunchError.invalidPort("本地端口必须在 1-65535 之间")
+            if rule.direction == .remote {
+                guard (0...65535).contains(rule.localPort) else {
+                    throw SSHLaunchError.invalidPort("远程监听端口必须在 0-65535 之间")
+                }
+            } else {
+                guard (1...65535).contains(rule.localPort) else {
+                    throw SSHLaunchError.invalidPort("本地端口必须在 1-65535 之间")
+                }
             }
             guard (1...65535).contains(rule.remotePort) else {
                 throw SSHLaunchError.invalidPort("远程端口必须在 1-65535 之间")
@@ -496,16 +504,27 @@ public enum SSHProcessRunner {
         "#", "!"
     ]
 
-    public static func buildArguments(for config: TunnelConfig, useAskPass: Bool) -> [String] {
+    public static func buildArguments(
+        for config: TunnelConfig,
+        useAskPass: Bool,
+        controlPath: String? = nil
+    ) -> [String] {
         var args: [String] = ["-N", "-T"]
 
         for rule in config.forwards {
-            args.append(contentsOf: ["-L", rule.forwardSpec])
+            args.append(contentsOf: [rule.direction.sshFlag, rule.forwardSpec])
         }
 
         args.append(contentsOf: [
             "-o", "ExitOnForwardFailure=yes"
         ])
+        if let controlPath {
+            args.append(contentsOf: [
+                "-o", "ControlMaster=yes",
+                "-o", "ControlPath=\(controlPath)",
+                "-o", "ControlPersist=no"
+            ])
+        }
 
         let (options, target) = buildSSHConnectionOptions(
             for: config.connectionMode,
@@ -520,7 +539,7 @@ public enum SSHProcessRunner {
 
     /// Returns a copy-ready shell command for terminal troubleshooting (never includes passwords).
     public static func displayCommand(for config: TunnelConfig) -> String {
-        let args = buildArguments(for: config, useAskPass: config.usesPassword)
+        let args = buildArguments(for: config, useAskPass: config.usesPassword, controlPath: nil)
         let escaped = args.map(shellQuote)
         return (["ssh"] + escaped).joined(separator: " ")
     }
@@ -529,11 +548,12 @@ public enum SSHProcessRunner {
         config: TunnelConfig,
         password: String?,
         onLog: @escaping @Sendable (String) -> Void,
-        onExit: @escaping @Sendable (Int32, Int32, [String]) -> Void
+        onExit: @escaping @Sendable (Int32, Int32, [String]) -> Void,
+        controlPath: String? = nil
     ) throws -> SSHProcessHandle {
         try validate(config: config)
 
-        for rule in config.forwards {
+        for rule in config.forwards where rule.direction == .local {
             switch PortChecker.portBindStatus(bindAddress: rule.localBindAddress, port: rule.localPort) {
             case .available:
                 break
@@ -548,7 +568,7 @@ public enum SSHProcessRunner {
 
         let effectivePassword = password?.isEmpty == false ? password : nil
         let useAskPass = effectivePassword != nil
-        let args = buildArguments(for: config, useAskPass: useAskPass)
+        let args = buildArguments(for: config, useAskPass: useAskPass, controlPath: controlPath)
 
         let (environment, tempFiles) = try prepareAskPassEnvironment(password: effectivePassword)
 

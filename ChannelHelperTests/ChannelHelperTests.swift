@@ -101,6 +101,25 @@ struct TunnelConfigTests {
         #expect(decoded.forwards[0].remotePort == 443)
         #expect(decoded.forwards[0].browserScheme == .https)
         #expect(decoded.forwards[0].browserURLString == "https://127.0.0.1:8443")
+        #expect(decoded.forwards[0].direction == .local)
+    }
+
+    @Test("Round-trips remote forward direction and default dynamic remote port")
+    func roundTripsRemoteForward() throws {
+        let rule = PortForwardRule(
+            localBindAddress: "127.0.0.1",
+            localPort: 0,
+            remoteHost: "127.0.0.1",
+            remotePort: 18944,
+            direction: .remote
+        )
+        #expect(rule.forwardSpec == "127.0.0.1:0:127.0.0.1:18944")
+        #expect(rule.summaryText == "R 127.0.0.1:0 -> 127.0.0.1:18944")
+
+        let data = try JSONEncoder().encode(rule)
+        let decoded = try JSONDecoder().decode(PortForwardRule.self, from: data)
+        #expect(decoded == rule)
+        #expect(decoded.direction == .remote)
     }
 
     @Test("Brackets IPv6 addresses in forwardSpec and browserURLString")
@@ -179,6 +198,54 @@ struct SSHProcessRunnerTests {
         #expect(args.contains("-p"))
         #expect(args.contains("2222"))
         #expect(Array(args.suffix(2)) == ["--", "ubuntu@192.168.1.50"])
+    }
+
+    @Test("Builds remote forward arguments and control master for managed tunnels")
+    func buildsRemoteForwardWithControlPath() {
+        let config = TunnelConfig(
+            connectionMode: .sshConfig(alias: "dev-box"),
+            forwards: [
+                PortForwardRule(
+                    localBindAddress: "127.0.0.1",
+                    localPort: 0,
+                    remoteHost: "127.0.0.1",
+                    remotePort: 18944,
+                    direction: .remote
+                )
+            ]
+        )
+        let args = SSHProcessRunner.buildArguments(
+            for: config,
+            useAskPass: false,
+            controlPath: "/tmp/ch-test.sock"
+        )
+        #expect(args.contains("-R"))
+        #expect(args.contains("127.0.0.1:0:127.0.0.1:18944"))
+        #expect(args.contains("ControlMaster=yes"))
+        #expect(args.contains("ControlPath=/tmp/ch-test.sock"))
+        #expect(!args.contains("-L"))
+    }
+
+    @Test("Allows remote port 0 while rejecting invalid local port 0")
+    func validatesRemoteDynamicPort() {
+        let remote = TunnelConfig(
+            connectionMode: .sshConfig(alias: "dev-box"),
+            forwards: [
+                PortForwardRule(localPort: 0, remotePort: 18944, direction: .remote)
+            ]
+        )
+        #expect(throws: Never.self) {
+            try SSHProcessRunner.validate(config: remote)
+        }
+
+        let localZero = TunnelConfig(
+            connectionMode: .sshConfig(alias: "dev-box"),
+            localPort: 0,
+            remotePort: 80
+        )
+        #expect(throws: SSHLaunchError.self) {
+            try SSHProcessRunner.validate(config: localZero)
+        }
     }
 
     @Test("Rejects duplicate local ports within the same tunnel")
@@ -625,5 +692,48 @@ struct SecurityAndRobustnessFixesTests {
             #expect(!PortChecker.isPortBound(bindAddress: "127.0.0.1", port: 1))
             #expect(!PortChecker.isPortAvailable(bindAddress: "127.0.0.1", port: 1))
         }
+    }
+}
+
+
+@Suite("PiBridge")
+struct PiBridgeServiceTests {
+    @Test("Validates device tags and sanitizes peer labels")
+    func validatesTagsAndLabels() {
+        #expect(PiBridgeConfig.isValidTag("default"))
+        #expect(PiBridgeConfig.isValidTag("win_01-a"))
+        #expect(!PiBridgeConfig.isValidTag(""))
+        #expect(!PiBridgeConfig.isValidTag("bad/tag"))
+        #expect(!PiBridgeConfig.isValidTag(String(repeating: "a", count: 49)))
+
+        #expect(PiBridgeConfig.peerLabel(for: .sshConfig(alias: "dev-box")) == "dev-box")
+        #expect(PiBridgeConfig.peerLabel(for: .manual(ManualServerConfig(host: "10.0.0.5"))) == "10.0.0.5")
+        #expect(PiBridgeConfig.peerLabel(for: .sshConfig(alias: "bad alias/name")) == "bad-alias-name")
+    }
+
+    @Test("Parses OpenSSH allocated remote forward port lines")
+    func parsesAllocatedPort() {
+        #expect(PiBridgeService.parseAllocatedPort(
+            "Allocated port 43122 for remote forward to 127.0.0.1:18944"
+        ) == 43122)
+        #expect(PiBridgeService.parseAllocatedPort("debug1: something else") == nil)
+        #expect(PiBridgeService.parseAllocatedPort("Allocated port 0 for remote forward to 127.0.0.1:18944") == nil)
+    }
+
+    @Test("Round-trips PiBridge configuration")
+    func roundTripsConfig() throws {
+        let config = PiBridgeConfig(
+            connectionMode: .sshConfig(alias: "linux-box"),
+            deviceTag: "default",
+            previewForward: true,
+            autoStartTunnel: true,
+            windowsConnectionMode: .sshConfig(alias: "win-box"),
+            windowsTag: "win",
+            windowsAutoStart: true
+        )
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(PiBridgeConfig.self, from: data)
+        #expect(decoded == config)
+        #expect(decoded.serverLabel == "linux-box")
     }
 }

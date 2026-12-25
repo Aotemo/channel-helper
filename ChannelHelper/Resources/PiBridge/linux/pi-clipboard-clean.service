@@ -1,0 +1,6 @@
+[Unit]
+Description=Expire Pi screenshot uploads
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-tmpfiles --user --clean pi-clipboard.conf

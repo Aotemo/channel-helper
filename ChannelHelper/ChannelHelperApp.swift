@@ -6,6 +6,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let tunnelManager = TunnelManager()
     let syncManager = SyncManager()
+    let piBridgeManager = PiBridgeManager()
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -16,9 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         tunnelManager.startAutoConnectTunnels()
         syncManager.startAutoStartTasks()
+        Task { @MainActor in
+            await piBridgeManager.autoStartIfNeeded()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        piBridgeManager.shutdown()
         syncManager.shutdown()
         tunnelManager.shutdown()
     }
@@ -28,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             source.setEventHandler { [weak self] in
+                self?.piBridgeManager.shutdown()
                 self?.syncManager.shutdown()
                 self?.tunnelManager.shutdown()
                 NSApplication.shared.terminate(nil)
@@ -43,14 +49,17 @@ struct ChannelHelperApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     private var activeIndicatorCount: Int {
-        appDelegate.tunnelManager.connectedCount + appDelegate.syncManager.activeCount
+        appDelegate.tunnelManager.connectedCount
+            + appDelegate.syncManager.activeCount
+            + (appDelegate.piBridgeManager.state.isActive ? 1 : 0)
     }
 
     var body: some Scene {
         MenuBarExtra {
             MenuBarContentView(
                 manager: appDelegate.tunnelManager,
-                syncManager: appDelegate.syncManager
+                syncManager: appDelegate.syncManager,
+                piBridgeManager: appDelegate.piBridgeManager
             )
         } label: {
             HStack(spacing: 4) {

@@ -18,6 +18,8 @@ public enum KeychainError: LocalizedError {
 public enum KeychainStore {
     public static let tunnelService = "com.channelhelper.ssh-password"
     public static let syncService = "com.channelhelper.sync-password"
+    public static let piBridgeService = "com.channelhelper.pi-bridge-password"
+    public static let piBridgeWindowsService = "com.channelhelper.pi-bridge-windows-password"
 
     public static func save(
         password: String,

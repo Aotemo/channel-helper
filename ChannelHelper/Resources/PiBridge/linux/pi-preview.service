@@ -1,0 +1,14 @@
+[Unit]
+Description=Pi local media preview for SSH forwarding
+
+[Service]
+ExecStart=%h/.local/lib/pi-preview/preview.py --serve
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=pi-preview
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

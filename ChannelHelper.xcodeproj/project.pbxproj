@@ -35,6 +35,13 @@
 		C00000010000000000000035 /* SyncTaskEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000035 /* SyncTaskEditorView.swift */; };
 		C00000010000000000000036 /* TunnelEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000036 /* TunnelEditorView.swift */; };
 		C00000010000000000000041 /* ChannelHelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000041 /* ChannelHelperTests.swift */; };
+		C00000010000000000000051 /* PiBridgeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000051 /* PiBridgeConfig.swift */; };
+		C00000010000000000000052 /* PiBridgePersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000052 /* PiBridgePersistence.swift */; };
+		C00000010000000000000053 /* PiBridgeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000053 /* PiBridgeService.swift */; };
+		C00000010000000000000054 /* PiBridgeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000054 /* PiBridgeManager.swift */; };
+		C00000010000000000000055 /* SSHCommandRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000055 /* SSHCommandRunner.swift */; };
+		C00000010000000000000056 /* PiBridgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000056 /* PiBridgeView.swift */; };
+		C00000010000000000000060 /* PiBridge in Resources */ = {isa = PBXBuildFile; fileRef = B00000010000000000000060 /* PiBridge */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,6 +86,13 @@
 		B00000010000000000000035 /* SyncTaskEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncTaskEditorView.swift; sourceTree = "<group>"; };
 		B00000010000000000000036 /* TunnelEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelEditorView.swift; sourceTree = "<group>"; };
 		B00000010000000000000041 /* ChannelHelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelHelperTests.swift; sourceTree = "<group>"; };
+		B00000010000000000000051 /* PiBridgeConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiBridgeConfig.swift; sourceTree = "<group>"; };
+		B00000010000000000000052 /* PiBridgePersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiBridgePersistence.swift; sourceTree = "<group>"; };
+		B00000010000000000000053 /* PiBridgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiBridgeService.swift; sourceTree = "<group>"; };
+		B00000010000000000000054 /* PiBridgeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiBridgeManager.swift; sourceTree = "<group>"; };
+		B00000010000000000000055 /* SSHCommandRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHCommandRunner.swift; sourceTree = "<group>"; };
+		B00000010000000000000056 /* PiBridgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiBridgeView.swift; sourceTree = "<group>"; };
+		B00000010000000000000060 /* PiBridge */ = {isa = PBXFileReference; lastKnownFileType = folder; path = PiBridge; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +131,7 @@
 				A00000020000000000000003 /* Models */,
 				A00000020000000000000004 /* Services */,
 				A00000020000000000000005 /* Views */,
+				A00000020000000000000008 /* Resources */,
 			);
 			path = ChannelHelper;
 			sourceTree = "<group>";
@@ -129,6 +144,7 @@
 				B00000010000000000000013 /* SyncTaskState.swift */,
 				B00000010000000000000014 /* TunnelConfig.swift */,
 				B00000010000000000000015 /* TunnelState.swift */,
+				B00000010000000000000051 /* PiBridgeConfig.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -150,6 +166,10 @@
 				B0000001000000000000002C /* SystemMonitor.swift */,
 				B0000001000000000000002D /* TunnelManager.swift */,
 				B0000001000000000000002E /* TunnelPersistence.swift */,
+				B00000010000000000000052 /* PiBridgePersistence.swift */,
+				B00000010000000000000053 /* PiBridgeService.swift */,
+				B00000010000000000000054 /* PiBridgeManager.swift */,
+				B00000010000000000000055 /* SSHCommandRunner.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -163,8 +183,17 @@
 				B00000010000000000000034 /* SyncListView.swift */,
 				B00000010000000000000035 /* SyncTaskEditorView.swift */,
 				B00000010000000000000036 /* TunnelEditorView.swift */,
+				B00000010000000000000056 /* PiBridgeView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		A00000020000000000000008 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B00000010000000000000060 /* PiBridge */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		A00000020000000000000006 /* ChannelHelperTests */ = {
@@ -267,6 +296,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C00000010000000000000004 /* Assets.xcassets in Resources */,
+				C00000010000000000000060 /* PiBridge in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,6 +340,12 @@
 				C00000010000000000000034 /* SyncListView.swift in Sources */,
 				C00000010000000000000035 /* SyncTaskEditorView.swift in Sources */,
 				C00000010000000000000036 /* TunnelEditorView.swift in Sources */,
+				C00000010000000000000051 /* PiBridgeConfig.swift in Sources */,
+				C00000010000000000000052 /* PiBridgePersistence.swift in Sources */,
+				C00000010000000000000053 /* PiBridgeService.swift in Sources */,
+				C00000010000000000000054 /* PiBridgeManager.swift in Sources */,
+				C00000010000000000000055 /* SSHCommandRunner.swift in Sources */,
+				C00000010000000000000056 /* PiBridgeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -457,7 +493,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -466,7 +502,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.5;
+				MARKETING_VERSION = 0.2.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.channelhelper.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -480,7 +516,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -489,7 +525,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.5;
+				MARKETING_VERSION = 0.2.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.channelhelper.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -502,9 +538,9 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.5;
+				MARKETING_VERSION = 0.2.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.channelhelper.appTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChannelHelper.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ChannelHelper";
@@ -517,9 +553,9 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.5;
+				MARKETING_VERSION = 0.2.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.channelhelper.appTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChannelHelper.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ChannelHelper";

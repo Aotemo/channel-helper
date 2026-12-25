@@ -48,11 +48,39 @@ public enum BrowserScheme: String, Codable, Hashable, Sendable, CaseIterable {
     }
 }
 
+public enum ForwardDirection: String, Codable, Hashable, Sendable, CaseIterable {
+    case local
+    case remote
+
+    public var sshFlag: String {
+        switch self {
+        case .local:
+            return "-L"
+        case .remote:
+            return "-R"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .local:
+            return "本地 (-L)"
+        case .remote:
+            return "远程 (-R)"
+        }
+    }
+}
+
 public struct PortForwardRule: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
+    public var direction: ForwardDirection
+    /// For `-L` this is the local bind address; for `-R` it is the remote bind address.
     public var localBindAddress: String
+    /// For `-L` this is the local listen port; for `-R` it is the remote listen port (0 = auto).
     public var localPort: Int
+    /// For `-L` this is the remote target host; for `-R` it is the local target host.
     public var remoteHost: String
+    /// For `-L` this is the remote target port; for `-R` it is the local target port.
     public var remotePort: Int
     public var browserScheme: BrowserScheme
 
@@ -62,14 +90,49 @@ public struct PortForwardRule: Identifiable, Codable, Hashable, Sendable {
         localPort: Int,
         remoteHost: String = "127.0.0.1",
         remotePort: Int,
-        browserScheme: BrowserScheme? = nil
+        browserScheme: BrowserScheme? = nil,
+        direction: ForwardDirection = .local
     ) {
         self.id = id
+        self.direction = direction
         self.localBindAddress = localBindAddress
         self.localPort = localPort
         self.remoteHost = remoteHost
         self.remotePort = remotePort
         self.browserScheme = browserScheme ?? BrowserScheme.defaultScheme(forRemotePort: remotePort)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case direction
+        case localBindAddress
+        case localPort
+        case remoteHost
+        case remotePort
+        case browserScheme
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        direction = try container.decodeIfPresent(ForwardDirection.self, forKey: .direction) ?? .local
+        localBindAddress = try container.decode(String.self, forKey: .localBindAddress)
+        localPort = try container.decode(Int.self, forKey: .localPort)
+        remoteHost = try container.decode(String.self, forKey: .remoteHost)
+        remotePort = try container.decode(Int.self, forKey: .remotePort)
+        browserScheme = try container.decodeIfPresent(BrowserScheme.self, forKey: .browserScheme)
+            ?? BrowserScheme.defaultScheme(forRemotePort: remotePort)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(direction, forKey: .direction)
+        try container.encode(localBindAddress, forKey: .localBindAddress)
+        try container.encode(localPort, forKey: .localPort)
+        try container.encode(remoteHost, forKey: .remoteHost)
+        try container.encode(remotePort, forKey: .remotePort)
+        try container.encode(browserScheme, forKey: .browserScheme)
     }
 
     public var forwardSpec: String {
@@ -87,6 +150,11 @@ public struct PortForwardRule: Identifiable, Codable, Hashable, Sendable {
             ? "127.0.0.1"
             : Self.formatHostForSSH(localBindAddress)
         return "\(browserScheme.rawValue)://\(host):\(localPort)"
+    }
+
+    public var summaryText: String {
+        let prefix = direction == .local ? "L" : "R"
+        return "\(prefix) \(localEndpoint) -> \(remoteHost):\(remotePort)"
     }
 
     private static func formatHostForSSH(_ host: String) -> String {
@@ -231,7 +299,7 @@ public struct TunnelConfig: Identifiable, Codable, Hashable, Sendable {
 
     public var forwardsSummary: String {
         forwards
-            .map { "\($0.localEndpoint) -> \($0.remoteHost):\($0.remotePort)" }
+            .map(\.summaryText)
             .joined(separator: ", ")
     }
 
@@ -240,6 +308,6 @@ public struct TunnelConfig: Identifiable, Codable, Hashable, Sendable {
     public func hasSameConnectionParameters(as other: TunnelConfig) -> Bool {
         connectionMode == other.connectionMode
             && usesPassword == other.usesPassword
-            && forwards.map(\.forwardSpec) == other.forwards.map(\.forwardSpec)
+            && forwards.map(\.summaryText) == other.forwards.map(\.summaryText)
     }
 }
